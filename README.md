@@ -42,6 +42,12 @@ The proof uses a common parameter for the geodesic at both endpoints. The statio
 
 [中文推导](riem/argument-zh.md)从测地线两端的共同参数讲起，依次讨论局部估计、临界维数和相距任意远的两个集合。固定一个端点的问题见[定点估计](riem/pins.md)。
 
+## Lean development
+
+A Lean 4 project checks the metric and measure reductions, selected analytic
+lemmas, and an unconditional connected-source case. It does **not** yet verify
+the main theorem. See [formalization status and build instructions](FORMALIZATION.md).
+
 ## References
 
 The local argument builds on [Ren's radial projection theorem](https://arxiv.org/pdf/2309.04097#page=5), the [Euclidean Falconer manuscript](https://github.com/openai/math/tree/main/preprints/The-Falconer-distance-conjecture-in-all-dimensions-September-23-2026), [Burstein, Iosevich and Yavicoli](https://arxiv.org/abs/2611.14867) and [Wang's work at the critical dimension](https://hexagonmath.org/2612.08524v1).
