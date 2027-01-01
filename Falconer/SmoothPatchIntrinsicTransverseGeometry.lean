@@ -1,0 +1,141 @@
+import Falconer.RankMetricGlue
+import Falconer.SmoothPatchLocalCollar
+import Falconer.SmoothPatchTransverseLocal
+
+open Set Metric MeasureTheory Filter ChartedSpace
+open scoped Topology ContDiff InnerProductSpace Manifold
+namespace Falconer
+set_option maxHeartbeats 4000000 in
+theorem exists_intrinsic_transverse_geometry
+    {E M : Type} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [CompleteSpace E] [MeasurableSpace E] [BorelSpace E]
+    [SecondCountableTopology E] [TopologicalSpace M] [T2Space M]
+    [ChartedSpace E M] [IsManifold 𝓘(ℝ,E) 1 M]
+    {G : E → E →L[ℝ] E} {U : Set E} {Q : M → E → ℝ} (z : M)
+    {scale : ℝ} (hs : 0 < scale) (hU : IsOpen U) (h0 : (0:E) ∈ U)
+    (hchart : U ⊆ (chartAt E z).target)
+    (hG : ContDiffOn ℝ ∞ G U)
+    (hp : ∀ x ∈ U, ∀ v ≠ 0, 0 < ⟪G x v,v⟫_ℝ)
+    (hsy : ∀ x ∈ U, ∀ v w, ⟪G x v,w⟫_ℝ = ⟪G x w,v⟫_ℝ)
+    (hpull : ∀ u ∈ U, ∀ v : E,
+      ⟪G u v,v⟫_ℝ = scale^2 * Q ((chartAt E z).symm u)
+        (mfderivWithin 𝓘(ℝ,E) 𝓘(ℝ,E) (extChartAt 𝓘(ℝ,E) z).symm
+          (range (𝓘(ℝ,E))) u v))
+    (distLaw : E × E → ℝ) (hLaw : Measurable distLaw)
+    (hIntrinsic : ∀ p : E × E, p.1 ∈ U → p.2 ∈ U →
+      distLaw p = sInf ((fun P : IntrinsicPiecewisePath Q ((chartAt E z).symm p.2)
+          ((chartAt E z).symm p.1) => scale * P.length) '' univ)) :
+    ∃ δ > 0, ∃ C > 0, ∃ Log : E × E → E, ∃ V : Set (E × E),
+      IsOpen V ∧ Measurable (smoothPatchBorelDirection G Log V) ∧
+      (∀ p ∈ ball (0:E × E) δ, distLaw p = coordinateMetricSpeed G p.2 (Log (p.2,p.1))) ∧
+      ∀ {n : ℕ} (ψ : EuclideanSpace ℝ (Fin n) → E) (x₀ : E)
+        (u₀ : EuclideanSpace ℝ (Fin n)) (R : ℝ) (hR : 0 < R),
+      ContDiffOn ℝ ∞ ψ (ball u₀ R) → Function.Injective (fderiv ℝ ψ u₀) →
+      x₀ ∈ ball (0:E) δ → ψ u₀ ∈ ball (0:E) δ → x₀ ≠ ψ u₀ →
+      Log (ψ u₀,x₀) ∉ LinearMap.range (fderiv ℝ ψ u₀).toLinearMap →
+      ∃ a > 0, a < R ∧ ∃ L > 0,
+        let A := closedBall x₀ a
+        let B := ψ '' closedBall u₀ a
+        IsCompact A ∧ IsCompact B ∧ Disjoint A B ∧
+        (∀ x ∈ A, ∀ y ∈ B, (x,y) ∈ V ∧ (y,x) ∈ V) ∧
+        (∀ x ∈ A, ∀ y ∈ B, ∀ w ∈ B, dist y w ≤ L *
+          dist (smoothPatchMetricDirection G Log (x,y)) (smoothPatchMetricDirection G Log (x,w))) ∧
+        (∀ x ∈ A, ∀ z ∈ A, ∀ y ∈ B, x ≠ z → ∀ r ≥ 0,
+          ‖smoothPatchMetricDirection G Log (y,x) - smoothPatchMetricDirection G Log (y,z)‖ ≤ r →
+          ‖smoothPatchMetricDirection G Log (x,z) - smoothPatchMetricDirection G Log (x,y)‖ ≤ C*r/dist x z ∨
+          ‖smoothPatchMetricDirection G Log (x,z) - (-smoothPatchMetricDirection G Log (x,y))‖ ≤ C*r/dist x z) := by
+  obtain ⟨D,hD,S,T,T₀,Exp,Log,Ray,hS,hT,hT₀,hS0,hT₀0,hδ,hsub,hExp,hLog,
+    hRay,hright,hleft,hzero,hscale,hFlow,hRev,hGauss,hIntrinsicEq⟩ :=
+    exists_metricLog_intrinsic_shared z hs hU h0 hchart hG hp hsy hpull
+  obtain ⟨a,ha,C,hC,hcap⟩ := smoothPatch_actual_uniform_twoPoint hU hG hp hsy
+    Exp Log Ray (0:E) h0 hS hT hS0 (hsub hT₀0) hExp hLog hRay hzero hright hleft hscale hFlow
+  obtain ⟨b,hb,hbU⟩ := Metric.isOpen_iff.mp hU 0 h0
+  obtain ⟨c,hc,hcS⟩ := Metric.isOpen_iff.mp hS (0,0) hS0
+  let δ := min D (min a (min b c))
+  have hδp : 0 < δ := lt_min hD (lt_min ha (lt_min hb hc))
+  have hδD : δ ≤ D := min_le_left _ _
+  have hδa : δ ≤ a := (min_le_right _ _).trans (min_le_left _ _)
+  have hδb : δ ≤ b := (min_le_right _ _).trans ((min_le_right _ _).trans (min_le_left _ _))
+  have hδc : δ ≤ c := (min_le_right _ _).trans ((min_le_right _ _).trans (min_le_right _ _))
+  let V := ball (0:E × E) δ
+  have hV : IsOpen V := isOpen_ball
+  have hball (p : E × E) (hp' : p ∈ V) :
+      p.1 ∈ ball (0:E) δ ∧ p.2 ∈ ball (0:E) δ := by
+    change p ∈ ball (0:E × E) δ at hp'
+    rw [mem_ball, Prod.dist_eq, max_lt_iff] at hp'
+    exact hp'
+  have hpair (x y : E) (hx : x ∈ ball (0:E) δ) (hy : y ∈ ball (0:E) δ) : (x,y) ∈ V := by
+    change (x,y) ∈ ball (0:E × E) δ
+    rw [mem_ball,Prod.dist_eq,max_lt_iff]
+    exact ⟨mem_ball.mp hx,mem_ball.mp hy⟩
+  have hpairs (p : E × E) (hp' : p ∈ V) :
+      p ∈ T₀ ∧ p.1 ∈ U ∧ p.2 ∈ U ∧ (p.1,0) ∈ S ∧ (p.2,0) ∈ S := by
+    have hh := hball p hp'
+    refine ⟨hδ (ball_subset_closedBall (ball_subset_ball hδD hp')),
+      hbU (ball_subset_ball hδb hh.1),hbU (ball_subset_ball hδb hh.2),?_,?_⟩
+    · apply hcS
+      rw [mem_ball,Prod.dist_eq,max_lt_iff]
+      exact ⟨(mem_ball.mp hh.1).trans_le hδc,by simpa using hc⟩
+    · apply hcS
+      rw [mem_ball,Prod.dist_eq,max_lt_iff]
+      exact ⟨(mem_ball.mp hh.2).trans_le hδc,by simpa using hc⟩
+  have heq (p : E × E) (hp' : p ∈ V) :
+      distLaw p = coordinateMetricSpeed G p.2 (Log (p.2,p.1)) := by
+    rw [hIntrinsic p (hpairs p hp').2.1 (hpairs p hp').2.2.1]
+    exact hIntrinsicEq p.2 p.1 (ball_subset_closedBall (ball_subset_ball hδD (hball p hp').2))
+      (ball_subset_closedBall (ball_subset_ball hδD (hball p hp').1))
+  have hbase : MapsTo Prod.fst V U := fun p hp => (hpairs p hp).2.1
+  have hL := hLog.mono (fun p hp => hsub (hpairs p hp).1)
+  have hr : ∀ p ∈ V, Exp (p.1,Log p) = p.2 := fun p hp => (hright p (hsub (hpairs p hp).1)).2
+  have hz : ∀ p ∈ V, Exp (p.1,0) = p.1 := fun p hp => hzero _ (hpairs p hp).2.2.2.1
+  have hπ := smoothPatchBorelDirection_measurable hV hG hL hbase hp hr hz
+  have hsm := (smoothPatch_metricDirection_smooth_offdiag hV hG hL hbase hp hr hz).2
+  refine ⟨δ,hδp,C,hC,Log,V,hV,hπ,heq,?_⟩
+  intro n ψ x₀ u₀ R hR hψ hCψ hx hy hsep htrans
+  have hxy := hpair x₀ (ψ u₀) hx hy
+  have ht := hsub (hpairs _ hxy).1
+  let w := (Ray (1,(x₀,Log (x₀,ψ u₀)))).2
+  let H := LinearMap.range (fderiv ℝ ψ u₀).toLinearMap
+  have hrev := hRev (x₀,ψ u₀) (hpairs _ hxy).1
+  have hw : w ∉ H := by
+    intro hw
+    apply htrans
+    rw [hrev.2.2.2.1]
+    exact H.neg_mem hw
+  have hpos : 0 < coordinateMetricSpeed G x₀ (Log (x₀,ψ u₀)) :=
+    Real.sqrt_pos.2 (hp x₀ (hbase hxy) _
+      (smoothPatch_log_nonzero_offdiag _ _ hsep (hr _ hxy) (hz _ hxy)))
+  obtain ⟨hg,hu⟩ := hGauss x₀ (ψ u₀) ht hpos.ne'
+  have hker := smoothPatch_metricDirection_kernel hS hT hExp hLog hright x₀ (ψ u₀) w ht
+    hpos.ne' hg hu hrev.2.2.2.2
+  obtain ⟨d,hd,hdR,L,hLpos,hdisj,hpairs',hInv⟩ :=
+    smoothPatch_transverse_neighborhood hV hsm ψ x₀ u₀ R hR hψ hxy hsep w H hw hker hCψ
+      (fun t => ⟨t,rfl⟩)
+  have hxN := isOpen_ball.mem_nhds hx
+  have hyN := (hψ.contDiffAt (ball_mem_nhds _ hR)).continuousAt.preimage_mem_nhds
+    (isOpen_ball.mem_nhds hy)
+  obtain ⟨e,he,heX⟩ := Metric.mem_nhds_iff.mp hxN
+  obtain ⟨f,hf,hfY⟩ := Metric.mem_nhds_iff.mp hyN
+  let a' := min d (min (e/2) (f/2))
+  have ha' : 0 < a' := lt_min hd (lt_min (half_pos he) (half_pos hf))
+  have ha'd : a' ≤ d := min_le_left _ _
+  have ha'e : a' < e := ((min_le_right _ _).trans (min_le_left _ _)).trans_lt (half_lt_self he)
+  have ha'f : a' < f := ((min_le_right _ _).trans (min_le_right _ _)).trans_lt (half_lt_self hf)
+  have hA : closedBall x₀ a' ⊆ ball (0:E) δ := (closedBall_subset_ball ha'e).trans heX
+  have hB : ψ '' closedBall u₀ a' ⊆ ball (0:E) δ := by
+    rintro _ ⟨v,hv,rfl⟩
+    exact hfY (closedBall_subset_ball ha'f hv)
+  have hA' := closedBall_subset_closedBall (x := x₀) ha'd
+  have hB' := image_subset ψ (closedBall_subset_closedBall (x := u₀) ha'd)
+  refine ⟨a',ha',ha'd.trans_lt hdR,L,hLpos,isCompact_closedBall _ _,
+    (isCompact_closedBall _ _).image_of_continuousOn (hψ.continuousOn.mono
+      (closedBall_subset_ball (ha'd.trans_lt hdR))),
+    hdisj.mono hA' hB',fun x hx y hy => ⟨hpair x y (hA hx) (hB hy),hpair y x (hB hy) (hA hx)⟩,
+    (fun x hx y hy w hw => hInv x (hA' hx) y (hB' hy) w (hB' hw)),?_⟩
+  intro x hx z hz y hy hne r hr' hdir
+  exact hcap x (closedBall_subset_closedBall hδa (ball_subset_closedBall (hA hx)))
+    z (closedBall_subset_closedBall hδa (ball_subset_closedBall (hA hz)))
+    y (closedBall_subset_closedBall hδa (ball_subset_closedBall (hB hy)))
+    hne (fun h => Set.disjoint_left.mp (hdisj.mono hA' hB') hx (h ▸ hy))
+    (fun h => Set.disjoint_left.mp (hdisj.mono hA' hB') hz (h ▸ hy)) r hr' hdir
+end Falconer
